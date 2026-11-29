@@ -45,9 +45,22 @@ def dependencies(*, programmer=False):
 
 
 def download(url, output, checksum):
-    print(f"Pobieram {url}", flush=True)
-    with urlopen(url, timeout=90) as response, output.open("wb") as stream:
-        shutil.copyfileobj(response, stream)
+    cache = ROOT / ".local" / "downloads" / url.rsplit("/", 1)[-1]
+    if cache.is_file():
+        print(f"Używam lokalnego archiwum {cache.name}", flush=True)
+        shutil.copyfile(cache, output)
+    else:
+        print(f"Pobieram {url}", flush=True)
+        curl = shutil.which("curl.exe")
+        try:
+            if curl:
+                subprocess.run([curl, "--fail", "--location", "--retry", "2", "--connect-timeout", "20",
+                                "--max-time", "180", "--output", str(output), url], check=True)
+            else:
+                with urlopen(url, timeout=90) as response, output.open("wb") as stream:
+                    shutil.copyfileobj(response, stream)
+        except (OSError, subprocess.CalledProcessError) as error:
+            raise RuntimeError(f"Pobierz {url} i połóż plik w {cache}, a następnie ponów instalację.") from error
     with output.open("rb") as stream:
         if hashlib.file_digest(stream, "sha256").hexdigest() != checksum:
             raise RuntimeError(f"Suma SHA-256 pobranego archiwum nie pasuje ({output.name}).")

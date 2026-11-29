@@ -4,7 +4,7 @@
 import argparse
 import binascii
 import hashlib
-from getpass import json
+import json
 from pathlib import Path
 import struct
 import sys

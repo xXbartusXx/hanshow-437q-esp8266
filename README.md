@@ -35,6 +35,8 @@ USB → komputer                    bateria 3 V → Hanshow
 
 Aplikacja działa z profilem `_33`, który ma rekord `6D A8`, bajt rewizji `02`, identyfikator modelu `2B`, bank waveform z CRC `06AD` i zweryfikowany układ flash. Etykieta korzysta z własnego waveform, MAC i danych kalibracyjnych. Zakres temperatur obecnego sterownika to **15–30°C**. Przy innej wersji PCB lub waveform instalator odmówi zapisu. Jeśli Atom Echo wcześniej wysyłał obrazy do tej etykiety, wyłącz jego wysyłanie na czas korzystania z panelu.
 
+Jeśli serwer Telink przerwie pobieranie, pobierz plik `tc32_130_Windows.tar.xz`, zapisz go w `.local/downloads/` i ponownie uruchom instalację. Instalator sprawdzi SHA-256 także dla pliku pobranego ręcznie. [Archiwum TC32 dla Windows](https://doc.telink-semi.cn/tools/vsc/windows/toolchains/tc32_130_Windows.tar.xz)
+
 ## HTTP API
 
 API działa lokalnie na komputerze Windows pod `http://127.0.0.1:8765`. Po zakończeniu operacji status odczytuje się przez `GET /api/status`. API zachowuje tylko bieżące lub ostatnie zadanie.
