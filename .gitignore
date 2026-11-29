@@ -1,0 +1,10 @@
+/.local/
+/.pio/
+/.venv/
+/references/
+__pycache__/
+*.bin
+*.zip
+*.tar.xz
+*.log
+*.env

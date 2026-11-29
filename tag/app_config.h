@@ -1,0 +1,13 @@
+#pragma once
+
+#define CLOCK_SYS_CLOCK_HZ 24000000
+#define CUST_CAP_INFO_ADDR 0x7f000
+#define SECURE_CONNECTION_ENABLE 0
+
+enum {
+    CLOCK_SYS_CLOCK_1S = CLOCK_SYS_CLOCK_HZ,
+    CLOCK_SYS_CLOCK_1MS = CLOCK_SYS_CLOCK_1S / 1000,
+    CLOCK_SYS_CLOCK_1US = CLOCK_SYS_CLOCK_1S / 1000000
+};
+
+#include "vendor/common/default_config.h"

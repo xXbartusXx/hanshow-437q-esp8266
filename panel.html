@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hanshow 437 · Edytor</title>
+<style>
+:root{color-scheme:light;font:16px/1.5 system-ui,sans-serif;color:#161918;background:#f3f4f1}
+*{box-sizing:border-box}[hidden]{display:none}body{margin:0}main{max-width:900px;margin:auto;padding:clamp(18px,6vw,64px)}
+header{border-bottom:1px solid #cdd2ce;margin-bottom:28px;padding-bottom:18px}h1{font-size:clamp(2rem,6vw,3.5rem);line-height:1.05;margin:0;letter-spacing:-.06em}header p{margin:.5rem 0 0;color:#4d5954}
+.card{background:#fff;border:1px solid #dce1dd;border-radius:16px;padding:clamp(16px,4vw,28px);box-shadow:0 8px 24px #243b3220}
+.fields{display:grid;gap:14px}label{display:block;font-weight:600}textarea,select,input[type=file]{margin-top:6px;font:inherit;width:100%;padding:10px;border:1px solid #abb8b1;border-radius:8px;background:#fff;color:inherit}textarea{min-height:76px;resize:vertical}
+.preview{margin:22px 0 14px;padding:9px;background:#25332e;border-radius:10px}.preview img{display:block;width:100%;aspect-ratio:480/176;background:white;object-fit:contain}.preview img:not([src]){visibility:hidden}.preview:has(img:not([src])){background:#eef1ec;border:1px dashed #aab8b0}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}.row label{font-weight:400}.actions{display:flex;gap:8px;flex-wrap:wrap}
+button{font:inherit;font-weight:650;background:#e5ece7;border:0;border-radius:8px;padding:8px 16px;color:#17221c;cursor:pointer}button[type=submit]{background:#07543e;color:#fff}button:disabled{opacity:.5;cursor:wait}
+progress{display:block;width:100%;margin-top:20px;accent-color:#07543e}#status{min-height:1.5em;margin:.25rem 0 0;color:#3b4b42}#status[data-error]{color:#ab201b}a{color:#07543e}footer{margin-top:20px;color:#4d5954}
+</style>
+</head>
+<body><main>
+<header><h1>Hanshow 437</h1><p>Tekst i obrazy · 480 × 176 · cztery kolory</p></header>
+<form class="card" id="editor">
+<div class="fields">
+<label>Treść<select id="mode"><option value="text">Tekst</option><option value="image">Zdjęcie</option></select></label>
+<label id="text-field">Tekst<textarea id="text" maxlength="900" placeholder="Wpisz tekst. Puste pole daje białą planszę."></textarea></label>
+<label id="color-field">Kolor<select id="color"><option value="black">Czarny</option><option value="red">Czerwony</option><option value="yellow">Żółty</option></select></label>
+<label id="image-field" hidden>Zdjęcie<input type="file" id="image" accept="image/png,image/jpeg,image/webp"></label>
+</div>
+<div class="preview"><img id="preview" alt="Podgląd w palecie etykiety"></div>
+<div class="row"><label><input type="checkbox" id="rotate"> Obróć o 180°</label><div class="actions"><button id="preview-button" type="button">Podgląd</button><button id="send-button" type="submit">Wyślij na ekran</button></div></div>
+<progress id="progress" max="100" value="0" aria-label="Postęp przesyłania"></progress>
+<p id="status" role="status">Gotowe</p>
+</form>
+<footer>Połączenie z etykietą przez Bluetooth komputera · <a href="/api/status">Stan API</a></footer>
+</main>
+<script>
+const byId = id => document.getElementById(id);
+const mode = byId('mode'), status = byId('status'), progress = byId('progress');
+const send = byId('send-button'), previewButton = byId('preview-button');
+let previewUrl;
+function message(text, error = false) {
+  status.textContent = text;
+  status.toggleAttribute('data-error', error);
+}
+mode.onchange = () => {
+  byId('text-field').hidden = mode.value !== 'text';
+  byId('color-field').hidden = mode.value !== 'text';
+  byId('image-field').hidden = mode.value !== 'image';
+};
+async function post(preview) {
+  const rotate = byId('rotate').checked;
+  const isText = mode.value === 'text';
+  const file = byId('image').files[0];
+  if (!isText && !file) throw new Error('Wybierz plik zdjęcia.');
+  const body = isText ? JSON.stringify({text: byId('text').value, color: byId('color').value, rotate180: rotate}) : file;
+  const path = '/api/' + (preview ? 'preview/' : '') + mode.value + (!isText && rotate ? '?rotate180=1' : '');
+  const response = await fetch(path, {method:'POST', headers:{'Content-Type': isText ? 'application/json' : file.type}, body});
+  if (!response.ok) throw new Error((await response.json()).error || 'Błąd wysyłania.');
+  return preview ? response.blob() : response.json();
+}
+previewButton.onclick = async () => {
+  previewButton.disabled = true;
+  try {
+    const image = await post(true);
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    previewUrl = URL.createObjectURL(image);
+    byId('preview').src = previewUrl;
+    if (!send.disabled) message('Podgląd gotowy');
+  } catch (error) { message(error.message, true); }
+  finally { previewButton.disabled = false; }
+};
+async function checkStatus() {
+  const response = await fetch('/api/status');
+  const result = await response.json();
+  send.disabled = result.state === 'sending';
+  if (result.state === 'idle') return;
+  progress.value = result.progress;
+  message(`${result.message} · ${Math.round(result.elapsed_seconds)} s`, result.state === 'error');
+  if (result.state === 'sending') setTimeout(poll, 1000);
+}
+function poll() {
+  checkStatus().catch(() => { message('Utracono połączenie z panelem.', true); send.disabled = false; });
+}
+byId('editor').onsubmit = async event => {
+  event.preventDefault();
+  send.disabled = true;
+  progress.value = 0;
+  try { await post(false); poll(); }
+  catch (error) { message(error.message, true); send.disabled = false; }
+};
+poll();
+</script></body></html>
