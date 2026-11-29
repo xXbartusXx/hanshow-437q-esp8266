@@ -54,8 +54,9 @@ def download(url, output, checksum):
         curl = shutil.which("curl.exe")
         try:
             if curl:
-                subprocess.run([curl, "--fail", "--location", "--retry", "2", "--connect-timeout", "20",
-                                "--max-time", "180", "--output", str(output), url], check=True)
+                subprocess.run([curl, "--fail", "--location", "--retry", "2", "--retry-max-time", "2400",
+                                "--connect-timeout", "20", "--speed-limit", "512", "--speed-time", "60",
+                                "--max-time", "1800", "--output", str(output), url], check=True)
             else:
                 with urlopen(url, timeout=90) as response, output.open("wb") as stream:
                     shutil.copyfileobj(response, stream)
